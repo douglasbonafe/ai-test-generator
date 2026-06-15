@@ -1,0 +1,126 @@
+name: AI-Generated Playwright Tests
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+  # Allow manual trigger with a custom URL
+  workflow_dispatch:
+    inputs:
+      target_url:
+        description: "URL to generate tests for (leave blank to run existing tests)"
+        required: false
+        default: ""
+      with_auth:
+        description: "Generate with authentication (true/false)"
+        required: false
+        default: "false"
+
+jobs:
+  # ──────────────────────────────────────────────────────────
+  # Job 1: Generate tests via AI (only when URL is provided)
+  # ──────────────────────────────────────────────────────────
+  generate:
+    name: Generate Tests
+    runs-on: ubuntu-latest
+    if: ${{ github.event.inputs.target_url != '' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install chromium --with-deps
+
+      - name: Generate tests
+        env:
+          # AI credentials — stored as GitHub repository secrets
+          AI_PROVIDER: ${{ secrets.AI_PROVIDER }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          AI_MODEL: ${{ secrets.AI_MODEL }}
+          # Target app
+          BASE_URL: ${{ github.event.inputs.target_url }}
+          HEADLESS: "true"
+        run: |
+          WITH_AUTH_FLAG=""
+          if [ "${{ github.event.inputs.with_auth }}" = "true" ]; then
+            WITH_AUTH_FLAG="--with-auth"
+          fi
+          npx ts-node src/index.ts \
+            --url "${{ github.event.inputs.target_url }}" \
+            --output tests/generated \
+            $WITH_AUTH_FLAG
+
+      - name: Upload generated tests
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-tests
+          path: tests/generated/
+          retention-days: 30
+
+  # ──────────────────────────────────────────────────────────
+  # Job 2: Run existing tests (always — on push/PR)
+  # ──────────────────────────────────────────────────────────
+  test:
+    name: Run Playwright Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install chromium firefox --with-deps
+
+      - name: Create .auth directory
+        run: mkdir -p .auth
+
+      - name: Run auth setup (if credentials are configured)
+        # Only runs when AUTH_EMAIL secret is set in the repo
+        if: ${{ secrets.AUTH_EMAIL != '' }}
+        env:
+          AUTH_EMAIL: ${{ secrets.AUTH_EMAIL }}
+          AUTH_PASSWORD: ${{ secrets.AUTH_PASSWORD }}
+          AUTH_URL: ${{ secrets.AUTH_URL }}
+          BASE_URL: ${{ secrets.BASE_URL }}
+          STORAGE_STATE_PATH: .auth/state.json
+          # Optional selector overrides
+          AUTH_EMAIL_SELECTOR: ${{ secrets.AUTH_EMAIL_SELECTOR }}
+          AUTH_PASSWORD_SELECTOR: ${{ secrets.AUTH_PASSWORD_SELECTOR }}
+          AUTH_SUBMIT_SELECTOR: ${{ secrets.AUTH_SUBMIT_SELECTOR }}
+        run: npx playwright test tests/generated/auth.setup.ts --project=auth-setup
+
+      - name: Run tests
+        env:
+          BASE_URL: ${{ secrets.BASE_URL }}
+          STORAGE_STATE_PATH: .auth/state.json
+          HEADLESS: "true"
+        run: npx playwright test --project=chromium
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 30
