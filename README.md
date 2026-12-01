@@ -96,7 +96,7 @@ Generates `auth.setup.ts` which logs in once and saves the session. All regular 
 
 ### Low temperature
 
-All LLM calls use `temperature: 0.2`. Code generation needs consistency, not creativity. Higher temperatures produce syntactically unstable TypeScript.
+OpenAI calls use `temperature: 0.2`. Code generation needs consistency, not creativity. Higher temperatures produce syntactically unstable TypeScript.
 
 ### Selector extraction
 
@@ -110,7 +110,7 @@ The analyzer passes concrete selectors to the code generation prompt (extracted 
 
 ```bash
 # 1. Clone and install
-git clone https://github.com/yourusername/ai-test-generator
+git clone https://github.com/douglasbonafe/ai-test-generator
 cd ai-test-generator
 npm install
 
@@ -218,29 +218,25 @@ Options:
 
 ## GitHub Actions CI
 
-The workflow in `.github/workflows/ai-tests.yml` has two jobs:
+`.github/workflows/ai-tests.yml` runs on every push, on every pull request and **every Monday**. It needs **no API key**:
 
-### Job 1: Generate (manual trigger only)
+| Job | What it proves |
+|---|---|
+| Secret scan | gitleaks finds no credential anywhere in the git history |
+| Pipeline | The real analyzer opens the fixture site, the generator writes the spec, and the spec passes in Chromium |
+| Self-test | The generated spec **fails** on each of 5 injected defects, and the right test is the one that fails |
+| Live generation | Manual only. Calls a real model, using repository secrets |
 
-Triggered via **Actions → Run workflow** with a URL input. Runs the generator and uploads the produced `.spec.ts` files as an artifact.
+The offline run uses `AI_PROVIDER=replay`. Its responses in `fixtures/replay/` are **hand-written**, so this CI verifies the analyzer, the pipeline and the generated suite. It does **not** measure how good a given model is at writing tests; use the manual live job for that.
 
-### Job 2: Run tests (on every push and PR)
-
-Runs the tests already committed in `tests/generated/`. Before running:
-1. If `AUTH_EMAIL` secret is set, runs `auth.setup.ts` to acquire a session
-2. Runs the full test suite on Chromium
-3. Uploads the Playwright HTML report as an artifact
-
-### Required GitHub secrets
-
+```bash
+npm ci
+npx playwright install chromium
+npm test               # generate from the fixture site, then run
+npm run test:selftest  # every injected defect must be caught
 ```
-AI_PROVIDER         openai
-OPENAI_API_KEY      sk-proj-...
-BASE_URL            https://your-app.com
-AUTH_URL            https://your-app.com/login
-AUTH_EMAIL          test@example.com
-AUTH_PASSWORD       testpassword123
-```
+
+For the live job, set `AI_PROVIDER` and `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` under **Settings > Secrets and variables > Actions**.
 
 ---
 

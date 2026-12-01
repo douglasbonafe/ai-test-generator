@@ -1,0 +1,8 @@
+{
+  "flows": [
+    { "name": "valid_login", "description": "A known account signs in", "steps": ["Fill both fields", "Submit"], "expectedOutcome": "Welcome heading is shown", "priority": "high" },
+    { "name": "invalid_password", "description": "A wrong password is refused", "steps": ["Fill a wrong password", "Submit"], "expectedOutcome": "An error is shown and the form stays", "priority": "high" },
+    { "name": "empty_fields", "description": "Required fields are enforced", "steps": ["Submit the empty form"], "expectedOutcome": "A required-field error is shown", "priority": "high" },
+    { "name": "reset_link", "description": "The password reset page is reachable", "steps": ["Click Forgot password?"], "expectedOutcome": "Reset heading is shown", "priority": "medium" }
+  ]
+}

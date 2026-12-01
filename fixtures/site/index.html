@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Sign in | Demo Workspace</title>
+  <meta name="description" content="Fixture login page used by the offline pipeline.">
+</head>
+<body>
+  <main id="app">
+    <h1>Sign in</h1>
+    <form id="login" novalidate>
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password">
+      <button type="submit" id="submit">Sign in</button>
+      <p role="alert" id="error" hidden></p>
+    </form>
+    <a href="/reset.html">Forgot password?</a>
+  </main>
+  <script>
+    // Demo-only check: accepts one made-up account. There is no backend and no real credential.
+    const form = document.getElementById('login');
+    const error = document.getElementById('error');
+    const fail = (m) => { error.textContent = m; error.hidden = false; };
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      error.hidden = true;
+      const email = form.email.value.trim();
+      const password = form.password.value;
+      if (!email || !password) return fail('Email and password are required.');
+      if (email !== 'demo@example.com' || password !== 'demo') return fail('Invalid email or password.');
+      document.getElementById('app').innerHTML = '<h1>Welcome, demo</h1>';
+    });
+  </script>
+</body>
+</html>

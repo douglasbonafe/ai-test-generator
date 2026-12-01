@@ -32,7 +32,7 @@ export class PageAnalyzer {
     this.browser = await chromium.launch({ headless: this.config.headless });
     const context = await this.browser.newContext({
       userAgent:
-        "Mozilla/5.0 (compatible; AITestGenerator/1.0; +https://github.com/dsbonafe/ai-test-generator)",
+        "Mozilla/5.0 (compatible; AITestGenerator/1.0; +https://github.com/douglasbonafe/ai-test-generator)",
     });
 
     // Restore auth state if it exists (lets analyzer see authenticated pages)

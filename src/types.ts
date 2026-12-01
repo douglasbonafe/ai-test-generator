@@ -2,7 +2,7 @@
 // Core domain types for AI Test Generator
 // ---------------------------------------------------------------------------
 
-export type AIProvider = "openai" | "anthropic";
+export type AIProvider = "openai" | "anthropic" | "replay";
 
 /** Config loaded from environment variables */
 export interface Config {
