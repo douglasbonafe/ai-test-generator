@@ -1,0 +1,32 @@
+import { test, expect } from "@playwright/test";
+
+test.describe("Sign in", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto("/");
+  });
+
+  test("valid_login: a known account reaches the workspace", async ({ page }) => {
+    await page.getByLabel("Email").fill("demo@example.com");
+    await page.getByLabel("Password").fill("demo");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByRole("heading", { name: "Welcome, demo" })).toBeVisible();
+  });
+
+  test("invalid_password: a wrong password is refused", async ({ page }) => {
+    await page.getByLabel("Email").fill("demo@example.com");
+    await page.getByLabel("Password").fill("wrong");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByRole("alert")).toHaveText("Invalid email or password.");
+    await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  });
+
+  test("empty_fields: required fields are enforced", async ({ page }) => {
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByRole("alert")).toHaveText("Email and password are required.");
+  });
+
+  test("reset_link: the reset page is reachable", async ({ page }) => {
+    await page.getByRole("link", { name: "Forgot password?" }).click();
+    await expect(page.getByRole("heading", { name: "Reset password" })).toBeVisible();
+  });
+});

@@ -42,10 +42,24 @@ async function callLLM(
   systemPrompt: string,
   userPrompt: string
 ): Promise<LLMResponse> {
+  if (config.provider === "replay") {
+    return callReplay(systemPrompt);
+  }
   if (config.provider === "openai") {
     return callOpenAI(config, systemPrompt, userPrompt);
   }
   return callAnthropic(config, systemPrompt, userPrompt);
+}
+
+/** Offline provider: committed, hand-written responses. Needs no key and no network. */
+function callReplay(systemPrompt: string): LLMResponse {
+  const files: Record<string, string> = {
+    [SYSTEM_FLOW_IDENTIFICATION]: "flows.json",
+    [SYSTEM_TEST_GENERATION]: "tests.ts.txt",
+    [SYSTEM_AUTH_SETUP]: "auth.ts.txt",
+  };
+  const file = path.join(__dirname, "..", "fixtures", "replay", files[systemPrompt]);
+  return { content: fs.readFileSync(file, "utf-8"), tokensUsed: 0 };
 }
 
 async function callOpenAI(
@@ -83,7 +97,6 @@ async function callAnthropic(
     model: config.model,
     system: systemPrompt,
     messages: [{ role: "user", content: userPrompt }],
-    temperature: 0.2,
     max_tokens: 4096,
   });
 

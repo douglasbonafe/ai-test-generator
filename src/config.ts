@@ -13,8 +13,8 @@ export function loadConfig(): Config {
   const provider =
     (process.env.AI_PROVIDER as Config["provider"]) || "openai";
 
-  if (provider !== "openai" && provider !== "anthropic") {
-    throw new Error(`AI_PROVIDER must be "openai" or "anthropic", got "${provider}"`);
+  if (provider !== "openai" && provider !== "anthropic" && provider !== "replay") {
+    throw new Error(`AI_PROVIDER must be "openai", "anthropic" or "replay", got "${provider}"`);
   }
 
   // Validate API keys
@@ -27,7 +27,8 @@ export function loadConfig(): Config {
 
   const defaultModels: Record<Config["provider"], string> = {
     openai: "gpt-4o",
-    anthropic: "claude-3-5-sonnet-20241022",
+    anthropic: "claude-sonnet-5-5",
+    replay: "fixtures/replay",
   };
 
   return {

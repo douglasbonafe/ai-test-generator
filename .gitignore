@@ -5,6 +5,9 @@ node_modules/
 dist/
 
 # Environment — NEVER commit .env
+.env.*
+*.pem
+*.key
 .env
 
 # Auth state — contains session tokens, must never be committed
@@ -14,10 +17,8 @@ dist/
 playwright-report/
 test-results/
 
-# Generated test files (optional — remove this line to track generated tests)
-tests/generated/*.spec.ts
-# Keep auth setup in version control (it contains no secrets)
-!tests/generated/auth.setup.ts
+# Generated tests are build output: npm test recreates them
+tests/generated/
 
 # macOS
 .DS_Store
