@@ -1,5 +1,7 @@
 # AI Test Generator
 
+> **Demo project, demo pipeline.** This repository is a portfolio demo, so its CI is a demo too. To save GitHub Actions minutes it does not run on every push or pull request: it runs on a schedule, on the 1st and 16th of each month (about every 15 days), and on demand from the Actions tab. To use it as a real gate, add `push` and `pull_request` triggers back to the workflow. GitHub pauses scheduled workflows after 60 days without repository activity; re-enable them from the Actions tab.
+
 A CLI that opens a web page in Playwright, describes its structure to an LLM (OpenAI or Anthropic), and writes a Playwright test file from the answer. Before the file is reported as usable, it goes through a static review that rejects the usual ways generated tests go wrong: tests with no assertion, `expect(true)`, `test.only`, syntax errors, and locators for fields that do not exist on the page.
 
 The point of the project is the second half. Generating test code with a model is easy; knowing whether the code actually tests anything is the part that needs engineering.
@@ -84,7 +86,7 @@ Defaults: `gpt-4o` (temperature 0.2) or `claude-sonnet-5-5`; override with `AI_M
 | `npm run test:selftest` | Injects 7 defects into the fixture page (accepts any password, accepts an empty form, hides errors, broken reset link, no welcome page, no lockout, lockout one attempt late) and requires the generated spec to fail on each, with exactly the expected tests failing. Run after `npm run demo` |
 | `npm run typecheck` | `tsc` over `src`, tests and scripts |
 
-`.github/workflows/ai-tests.yml` runs on pushes and pull requests to `master` and every Monday, with no secrets: secret scan of the full history (gitleaks), type check, `npm test`, `npm run test:selftest`. A manual `workflow_dispatch` job generates tests for a given URL with a real model, using repository secrets (`AI_PROVIDER`, `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`, optional `AI_MODEL`).
+`.github/workflows/ai-tests.yml` runs on the 1st and 16th of each month and on demand, with no secrets: secret scan of the full history (gitleaks), type check, `npm test`, `npm run test:selftest`. A manual `workflow_dispatch` job generates tests for a given URL with a real model, using repository secrets (`AI_PROVIDER`, `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`, optional `AI_MODEL`).
 
 ## Limits
 
