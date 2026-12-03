@@ -30,29 +30,18 @@ export class PageAnalyzer {
 
   async analyze(url: string): Promise<PageAnalysis> {
     this.browser = await chromium.launch({ headless: this.config.headless });
-    const context = await this.browser.newContext({
-      userAgent:
-        "Mozilla/5.0 (compatible; AITestGenerator/1.0; +https://github.com/douglasbonafe/ai-test-generator)",
-    });
-
-    // Restore auth state if it exists (lets analyzer see authenticated pages)
+    // Reuse a saved session when one exists, so authenticated pages can be analyzed.
     const fs = await import("fs");
-    if (fs.existsSync(this.config.storageStatePath)) {
-      const storageContext = await this.browser.newContext({
-        storageState: this.config.storageStatePath,
-        userAgent:
-          "Mozilla/5.0 (compatible; AITestGenerator/1.0)",
-      });
-      const page = await storageContext.newPage();
-      const result = await this._extractPage(page, url);
-      await storageContext.close();
-      return result;
+    const storageState = fs.existsSync(this.config.storageStatePath) ? this.config.storageStatePath : undefined;
+    const context = await this.browser.newContext({
+      storageState,
+      userAgent: "Mozilla/5.0 (compatible; AITestGenerator/1.0; +https://github.com/douglasbonafe/ai-test-generator)",
+    });
+    try {
+      return await this._extractPage(await context.newPage(), url);
+    } finally {
+      await context.close();
     }
-
-    const page = await context.newPage();
-    const result = await this._extractPage(page, url);
-    await context.close();
-    return result;
   }
 
   private async _extractPage(page: Page, url: string): Promise<PageAnalysis> {
@@ -87,7 +76,7 @@ export class PageAnalyzer {
 
     const rawHtml = await page.content();
 
-    const pageType = this._inferPageType(title, url, forms, headings);
+    const pageType = inferPageType(title, url, forms, headings);
 
     return {
       url,
@@ -112,11 +101,11 @@ export class PageAnalyzer {
           form.querySelectorAll("input,select,textarea")
         ).map((input) => {
           const el = input as HTMLInputElement;
-          const id = el.id;
-          const labelEl = id
-            ? document.querySelector(`label[for="${id}"]`)
-            : null;
-          const label = labelEl?.textContent?.trim();
+          // .labels covers both <label for=id> and a <label> wrapping the input.
+          const label =
+            el.labels?.[0]?.textContent?.replace(/\s+/g, " ").trim() ||
+            el.getAttribute("aria-label") ||
+            undefined;
           const selector = el.name
             ? `[name="${el.name}"]`
             : el.id
@@ -218,23 +207,28 @@ export class PageAnalyzer {
     );
   }
 
-  private _inferPageType(
-    title: string,
-    url: string,
-    forms: PageForm[],
-    headings: string[]
-  ): PageAnalysis["pageType"] {
-    const combined = [title, url, ...headings].join(" ").toLowerCase();
-    if (/login|sign.?in|log.?in|entrar|acesso/.test(combined)) return "login";
-    if (/dashboard|home|overview|painel/.test(combined)) return "dashboard";
-    if (/register|signup|sign.?up|cadastr/.test(combined)) return "form";
-    if (forms.length > 0) return "form";
-    if (/list|search|result|listagem/.test(combined)) return "list";
-    if (/detail|view|profile|perfil/.test(combined)) return "detail";
-    return "unknown";
-  }
-
   async close(): Promise<void> {
     await this.browser?.close();
   }
+}
+
+/**
+ * Classifies the page from its title, URL and headings. The label goes into the
+ * flow prompt, so a login page misread as a dashboard produces the wrong tests.
+ * Order matters: the first matching rule wins.
+ */
+export function inferPageType(
+  title: string,
+  url: string,
+  forms: PageForm[],
+  headings: string[]
+): PageAnalysis["pageType"] {
+  const combined = [title, url, ...headings].join(" ").toLowerCase();
+  if (/log.?in|sign.?in|entrar|acesso/.test(combined)) return "login";
+  if (/register|sign.?up|cadastr/.test(combined)) return "form";
+  if (/dashboard|overview|painel/.test(combined)) return "dashboard";
+  if (forms.length > 0) return "form";
+  if (/list|search|result|listagem/.test(combined)) return "list";
+  if (/detail|view|profile|perfil/.test(combined)) return "detail";
+  return "unknown";
 }

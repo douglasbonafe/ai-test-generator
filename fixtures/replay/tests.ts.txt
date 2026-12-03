@@ -1,32 +1,51 @@
+```typescript
 import { test, expect } from "@playwright/test";
 
-test.describe("Sign in", () => {
+const EMAIL = "ana.silva@harborpayroll.test";
+
+test.describe("Harbor Payroll sign-in", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/");
   });
 
-  test("valid_login: a known account reaches the workspace", async ({ page }) => {
-    await page.getByLabel("Email").fill("demo@example.com");
-    await page.getByLabel("Password").fill("demo");
+  test("valid_login: an employee with a valid account signs in", async ({ page }) => {
+    await page.getByLabel("Work email").fill(EMAIL);
+    await page.getByLabel("Password").fill("Correct-Horse-7");
     await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page.getByRole("heading", { name: "Welcome, demo" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Welcome back, Ana" })).toBeVisible();
   });
 
   test("invalid_password: a wrong password is refused", async ({ page }) => {
-    await page.getByLabel("Email").fill("demo@example.com");
-    await page.getByLabel("Password").fill("wrong");
+    await page.getByLabel("Work email").fill(EMAIL);
+    await page.getByLabel("Password").fill("wrong-password");
     await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page.getByRole("alert")).toHaveText("Invalid email or password.");
-    await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+    // The remaining-attempts count is part of the contract: users rely on it before a lockout.
+    await expect(page.getByRole("alert")).toHaveText("Email or password is incorrect. 2 attempts left.");
+    await expect(page.getByRole("heading", { name: "Sign in to Harbor Payroll" })).toBeVisible();
   });
 
-  test("empty_fields: required fields are enforced", async ({ page }) => {
+  test("empty_fields: an empty form is refused", async ({ page }) => {
     await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page.getByRole("alert")).toHaveText("Email and password are required.");
+    await expect(page.getByRole("alert")).toHaveText("Enter your work email and password.");
+  });
+
+  test("lockout: three wrong passwords lock the account", async ({ page }) => {
+    const submit = page.getByRole("button", { name: "Sign in" });
+    await page.getByLabel("Work email").fill(EMAIL);
+    await page.getByLabel("Password").fill("wrong-password");
+    await submit.click();
+    await expect(page.getByRole("alert")).toContainText("2 attempts left");
+    await submit.click();
+    await expect(page.getByRole("alert")).toContainText("1 attempt left");
+    await submit.click();
+    await expect(page.getByRole("alert")).toHaveText("Too many failed attempts. Your account is locked for 15 minutes.");
+    // Without the disabled button, the lockout is only a message and brute force still works.
+    await expect(submit).toBeDisabled();
   });
 
   test("reset_link: the reset page is reachable", async ({ page }) => {
     await page.getByRole("link", { name: "Forgot password?" }).click();
-    await expect(page.getByRole("heading", { name: "Reset password" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Reset your password" })).toBeVisible();
   });
 });
+```

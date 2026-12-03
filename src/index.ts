@@ -14,6 +14,7 @@ import path from "path";
 import { loadConfig } from "./config";
 import { PageAnalyzer } from "./analyzer";
 import { TestGenerator } from "./generator";
+import { hasErrors } from "./validate";
 import { PageAnalysis, GenerationResult } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -35,7 +36,6 @@ program
     "Generate an auth setup file (requires AUTH_* env vars)",
     false
   )
-  .option("--skip-analyze", "Skip browser analysis — useful for debugging", false)
   .option("--show-flows", "Print identified flows before generating code", false)
   .parse(process.argv);
 
@@ -43,7 +43,6 @@ const options = program.opts<{
   url: string;
   output: string;
   withAuth: boolean;
-  skipAnalyze: boolean;
   showFlows: boolean;
 }>();
 
@@ -74,7 +73,7 @@ function printSummary(analysis: PageAnalysis, result: GenerationResult): void {
   console.log(chalk.bold("\n🤖 AI Generation Summary"));
   console.log(`  Provider:   ${chalk.yellow(result.provider)}`);
   console.log(`  Model:      ${result.model}`);
-  console.log(`  Tokens:     ${result.tokensUsed?.toLocaleString() ?? "?"}`);
+  console.log(`  Tokens:     ${result.tokensUsed.toLocaleString()}`);
 
   console.log(chalk.bold("\n📝 Identified User Flows"));
   result.flows.forEach((flow, i) => {
@@ -90,15 +89,26 @@ function printSummary(analysis: PageAnalysis, result: GenerationResult): void {
 
   console.log(chalk.bold("\n✅ Generated Files"));
   console.log(`  Tests:      ${chalk.green(result.testFilePath)}`);
-  console.log(`  Auth setup: ${chalk.green(result.authSetupFilePath)}`);
+  if (result.authSetupFilePath) {
+    console.log(`  Auth setup: ${chalk.green(result.authSetupFilePath)}`);
+  }
+
+  console.log(chalk.bold("\n🔎 Review of the generated spec"));
+  if (result.issues.length === 0) {
+    console.log(chalk.green("  No issues: every test asserts, and every checked locator exists on the page."));
+  }
+  for (const issue of result.issues) {
+    const tag = issue.severity === "error" ? chalk.red("ERROR") : chalk.yellow("WARN ");
+    const where = issue.test ? ` [${issue.test}]` : "";
+    console.log(`  ${tag} line ${issue.line} ${issue.rule}${where}: ${issue.message}`);
+  }
 
   if (options.withAuth) {
     console.log(
       chalk.bold("\n🔐 Auth Setup Notes\n") +
         chalk.gray(
-          "  Run the auth setup before the main suite:\n" +
-            "    npx playwright test tests/generated/auth.setup.ts\n" +
-            "  This saves session state to: " +
+          "  With AUTH_EMAIL and AUTH_PASSWORD set, `npx playwright test` runs auth.setup.ts\n" +
+            "  first (the auth-setup project) and the suite reuses the saved session from: " +
             (process.env.STORAGE_STATE_PATH ?? ".auth/state.json") +
             "\n  Make sure AUTH_EMAIL, AUTH_PASSWORD, AUTH_URL are set."
         )
@@ -183,6 +193,11 @@ async function main(): Promise<void> {
   }
 
   printSummary(analysis, result);
+
+  if (hasErrors(result.issues)) {
+    console.error(chalk.red("\n❌ The generated spec failed review. Fix or regenerate it before running it."));
+    process.exit(2);
+  }
 }
 
 main().catch((err) => {

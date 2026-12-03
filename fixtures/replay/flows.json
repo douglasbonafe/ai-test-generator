@@ -1,8 +1,11 @@
+```json
 {
   "flows": [
-    { "name": "valid_login", "description": "A known account signs in", "steps": ["Fill both fields", "Submit"], "expectedOutcome": "Welcome heading is shown", "priority": "high" },
-    { "name": "invalid_password", "description": "A wrong password is refused", "steps": ["Fill a wrong password", "Submit"], "expectedOutcome": "An error is shown and the form stays", "priority": "high" },
-    { "name": "empty_fields", "description": "Required fields are enforced", "steps": ["Submit the empty form"], "expectedOutcome": "A required-field error is shown", "priority": "high" },
-    { "name": "reset_link", "description": "The password reset page is reachable", "steps": ["Click Forgot password?"], "expectedOutcome": "Reset heading is shown", "priority": "medium" }
+    { "name": "valid_login", "description": "An employee with a valid account signs in", "steps": ["Fill the work email", "Fill the password", "Submit"], "expectedOutcome": "The welcome heading for the employee is shown", "priority": "high" },
+    { "name": "invalid_password", "description": "A wrong password is refused and the remaining attempts are shown", "steps": ["Fill a valid email and a wrong password", "Submit"], "expectedOutcome": "An error says the credentials are incorrect and 2 attempts are left; the sign-in heading stays", "priority": "high" },
+    { "name": "empty_fields", "description": "Submitting an empty form is refused", "steps": ["Submit without filling anything"], "expectedOutcome": "An error asks for the email and password", "priority": "high" },
+    { "name": "lockout", "description": "Three wrong passwords lock the account", "steps": ["Submit a wrong password three times"], "expectedOutcome": "A lockout message is shown and the Sign in button is disabled", "priority": "high" },
+    { "name": "reset_link", "description": "The password reset page is reachable", "steps": ["Click Forgot password?"], "expectedOutcome": "The reset page heading is shown", "priority": "medium" }
   ]
 }
+```

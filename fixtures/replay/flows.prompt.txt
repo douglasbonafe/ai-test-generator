@@ -1,0 +1,38 @@
+Analyze this web page and identify all testable user flows.
+
+PAGE DETAILS:
+  URL: http://127.0.0.1:43174/
+  Title: Sign in | Harbor Payroll
+  Page type detected: login
+  H1: Sign in to Harbor Payroll
+  Headings: Sign in to Harbor Payroll
+
+FORMS FOUND:
+  Form 1 (action: http://127.0.0.1:43174/, method: get):
+    - input[type=email] name="email" placeholder="name@company.com" label="Work email"
+    - input[type=password] name="password" placeholder="" label="Password"
+    Submit: Sign in
+
+BUTTONS:
+  - "Sign in"
+
+NAVIGATION LINKS:
+  - "Forgot password?" → /reset.html
+
+VISIBLE TEXT EXCERPT:
+  Sign in to Harbor Payroll Use your work email to see payslips, tax forms and time off. Work email Password Sign in Forgot password?
+
+Return a JSON object with this exact schema:
+{
+  "flows": [
+    {
+      "name": "short snake_case identifier",
+      "description": "one sentence describing the flow",
+      "steps": ["step 1", "step 2", "..."],
+      "expectedOutcome": "what should happen if the flow succeeds",
+      "priority": "high | medium | low"
+    }
+  ]
+}
+
+Include high-priority negative tests (invalid credentials, empty fields, etc.).

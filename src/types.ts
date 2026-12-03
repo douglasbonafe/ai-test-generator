@@ -4,6 +4,8 @@
 
 export type AIProvider = "openai" | "anthropic" | "replay";
 
+import type { SpecIssue } from "./validate";
+
 /** Config loaded from environment variables */
 export interface Config {
   provider: AIProvider;
@@ -12,13 +14,6 @@ export interface Config {
   anthropicApiKey?: string;
   headless: boolean;
   storageStatePath: string;
-  baseUrl?: string;
-  authEmail?: string;
-  authPassword?: string;
-  authUrl?: string;
-  authEmailSelector?: string;
-  authPasswordSelector?: string;
-  authSubmitSelector?: string;
 }
 
 /** An interactive element found on the page */
@@ -74,10 +69,13 @@ export interface UserFlow {
 export interface GenerationResult {
   flows: UserFlow[];
   testCode: string;
-  authSetupCode: string;
+  /** Only present when --with-auth was requested. */
+  authSetupCode?: string;
   testFilePath: string;
-  authSetupFilePath: string;
+  authSetupFilePath?: string;
   model: string;
   provider: AIProvider;
-  tokensUsed?: number;
+  tokensUsed: number;
+  /** Static review of the generated spec (see validate.ts). */
+  issues: SpecIssue[];
 }

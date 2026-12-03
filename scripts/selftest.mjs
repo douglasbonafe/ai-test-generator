@@ -1,13 +1,16 @@
-// The generated tests must FAIL on every injected defect. Each defect must be
-// caught by exactly the test that owns it, so a crash cannot pass as a detection.
+// The generated spec must FAIL on every defect injected into the fixture site
+// (see BUGS in fixtures/server.mjs), and exactly the expected tests must fail,
+// so a crash or a wrong test cannot pass as a detection. Run after `npm run demo:generate`.
 import { spawnSync } from "node:child_process";
 
 const EXPECTED = {
-  "accepts-any-password": ["invalid_password"],
+  "accepts-any-password": ["invalid_password", "lockout"],
   "accepts-empty-fields": ["empty_fields"],
-  "silent-error": ["empty_fields", "invalid_password"],
+  "silent-error": ["empty_fields", "invalid_password", "lockout"],
   "broken-reset-link": ["reset_link"],
   "no-welcome": ["valid_login"],
+  "no-lockout": ["lockout"],
+  "lockout-off-by-one": ["lockout"],
 };
 
 let missed = 0;

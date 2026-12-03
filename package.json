@@ -1,24 +1,24 @@
 {
   "name": "ai-test-generator",
   "version": "1.0.0",
-  "description": "AI-powered Playwright test generator — provide a URL, get working e2e tests",
+  "description": "Generates Playwright tests for a web page with an LLM, then statically reviews the generated spec before it is trusted",
   "main": "dist/index.js",
   "bin": {
     "ai-test-gen": "dist/index.js"
   },
   "scripts": {
     "build": "tsc",
-    "start": "ts-node src/index.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.check.json",
     "generate": "ts-node src/index.ts",
+    "demo": "npm run demo:generate && npm run test:e2e",
     "demo:serve": "node fixtures/server.mjs",
     "demo:generate": "ts-node scripts/demo-generate.ts",
-    "test": "npm run demo:generate && playwright test --project=chromium",
+    "replay:update": "REPLAY_UPDATE=1 ts-node scripts/demo-generate.ts",
+    "test": "npm run test:unit && npm run demo",
+    "test:unit": "node --require ts-node/register --test tests/unit/*.test.ts",
+    "test:e2e": "playwright test --project=chromium",
     "test:selftest": "node scripts/selftest.mjs",
-    "test:run": "playwright test",
-    "test:ui": "playwright test --ui",
-    "test:report": "playwright show-report",
-    "lint": "eslint src --ext .ts",
-    "typecheck": "tsc --noEmit"
+    "test:report": "playwright show-report"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
@@ -28,12 +28,12 @@
     "dotenv": "^16.4.5",
     "openai": "^7.66.0",
     "ora": "^5.4.1",
+    "typescript": "^5.5.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.5.0",
-    "ts-node": "^10.9.2",
-    "typescript": "^5.5.4"
+    "ts-node": "^10.9.2"
   },
   "keywords": [
     "playwright",

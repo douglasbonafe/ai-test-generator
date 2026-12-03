@@ -1,0 +1,21 @@
+Generate a Playwright auth setup file for this login page.
+
+LOGIN PAGE URL: http://127.0.0.1:43174/
+PAGE TITLE: Sign in | Harbor Payroll
+
+DETECTED SELECTORS:
+  Email/username field: [name="email"]
+  Password field: [name="password"]
+  Submit button: #submit
+
+The file must:
+1. Use import { test as setup } from "@playwright/test"
+2. Read credentials from environment: process.env.AUTH_EMAIL and process.env.AUTH_PASSWORD
+3. Navigate to the login URL
+4. Fill credentials and submit
+5. Wait for navigation to confirm login succeeded
+6. Save state with: await page.context().storageState({ path: process.env.STORAGE_STATE_PATH || ".auth/state.json" })
+7. Create the .auth directory if needed using Node.js fs module
+8. Define: const AUTH_FILE = process.env.STORAGE_STATE_PATH || ".auth/state.json"
+
+Generate the complete auth setup file now:

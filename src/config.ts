@@ -1,13 +1,8 @@
 import * as dotenv from "dotenv";
+import path from "path";
 import { Config } from "./types";
 
 dotenv.config();
-
-function require_env(key: string): string {
-  const val = process.env[key];
-  if (!val) throw new Error(`Missing required env variable: ${key}`);
-  return val;
-}
 
 export function loadConfig(): Config {
   const provider =
@@ -28,7 +23,8 @@ export function loadConfig(): Config {
   const defaultModels: Record<Config["provider"], string> = {
     openai: "gpt-4o",
     anthropic: "claude-sonnet-5-5",
-    replay: "fixtures/replay",
+    // For replay, the "model" is the directory holding the recorded prompts and responses.
+    replay: path.join(__dirname, "..", "fixtures", "replay"),
   };
 
   return {
@@ -38,13 +34,5 @@ export function loadConfig(): Config {
     anthropicApiKey: process.env.ANTHROPIC_API_KEY,
     headless: process.env.HEADLESS !== "false",
     storageStatePath: process.env.STORAGE_STATE_PATH || ".auth/state.json",
-    baseUrl: process.env.BASE_URL,
-    // Auth credentials — optional; needed when --with-auth flag is used
-    authEmail: process.env.AUTH_EMAIL,
-    authPassword: process.env.AUTH_PASSWORD,
-    authUrl: process.env.AUTH_URL,
-    authEmailSelector: process.env.AUTH_EMAIL_SELECTOR || 'input[type="email"], input[name="email"], input[name="username"], #email, #username',
-    authPasswordSelector: process.env.AUTH_PASSWORD_SELECTOR || 'input[type="password"], input[name="password"], #password',
-    authSubmitSelector: process.env.AUTH_SUBMIT_SELECTOR || 'button[type="submit"], input[type="submit"], button:has-text("Login"), button:has-text("Sign in")',
   };
 }

@@ -27,6 +27,8 @@ import {
   SYSTEM_AUTH_SETUP,
   buildAuthSetupPrompt,
 } from "./prompts";
+import { parseFlows, stripCodeFences } from "./parse";
+import { validateSpec } from "./validate";
 
 interface LLMResponse {
   content: string;
@@ -43,7 +45,7 @@ async function callLLM(
   userPrompt: string
 ): Promise<LLMResponse> {
   if (config.provider === "replay") {
-    return callReplay(systemPrompt);
+    return callReplay(config.model, systemPrompt, userPrompt);
   }
   if (config.provider === "openai") {
     return callOpenAI(config, systemPrompt, userPrompt);
@@ -51,15 +53,42 @@ async function callLLM(
   return callAnthropic(config, systemPrompt, userPrompt);
 }
 
-/** Offline provider: committed, hand-written responses. Needs no key and no network. */
-function callReplay(systemPrompt: string): LLMResponse {
-  const files: Record<string, string> = {
-    [SYSTEM_FLOW_IDENTIFICATION]: "flows.json",
-    [SYSTEM_TEST_GENERATION]: "tests.ts.txt",
-    [SYSTEM_AUTH_SETUP]: "auth.ts.txt",
-  };
-  const file = path.join(__dirname, "..", "fixtures", "replay", files[systemPrompt]);
-  return { content: fs.readFileSync(file, "utf-8"), tokensUsed: 0 };
+const REPLAY_STEPS: Record<string, string> = {
+  [SYSTEM_FLOW_IDENTIFICATION]: "flows",
+  [SYSTEM_TEST_GENERATION]: "tests",
+  [SYSTEM_AUTH_SETUP]: "auth",
+};
+const REPLAY_RESPONSE_FILES: Record<string, string> = { flows: "flows.json", tests: "tests.ts.txt", auth: "auth.ts.txt" };
+
+/**
+ * Offline provider. Each step has a committed prompt and a hand-written
+ * response. The response is returned only when the prompt the pipeline built
+ * is byte-identical to the committed one, so a change in the analyzer or in a
+ * prompt template fails the offline run instead of being masked by a canned
+ * answer. REPLAY_UPDATE=1 rewrites the committed prompts (review the diff).
+ */
+export function callReplay(dir: string, systemPrompt: string, userPrompt: string): LLMResponse {
+  const step = REPLAY_STEPS[systemPrompt];
+  if (!step) throw new Error("replay: unknown system prompt");
+  const promptFile = path.join(dir, `${step}.prompt.txt`);
+  if (process.env.REPLAY_UPDATE === "1") {
+    fs.writeFileSync(promptFile, userPrompt, "utf-8");
+  }
+  const expected = fs.readFileSync(promptFile, "utf-8");
+  if (expected !== userPrompt) {
+    const a = expected.split("\n");
+    const b = userPrompt.split("\n");
+    const i = a.findIndex((line, n) => line !== b[n]);
+    const at = i === -1 ? a.length : i;
+    throw new Error(
+      `replay: the ${step} prompt differs from ${promptFile} at line ${at + 1}\n` +
+        `  recorded: ${JSON.stringify(a[at] ?? "<end>")}\n` +
+        `  built:    ${JSON.stringify(b[at] ?? "<end>")}\n` +
+        "If the change is intended, run with REPLAY_UPDATE=1 and review the diff."
+    );
+  }
+  const content = fs.readFileSync(path.join(dir, REPLAY_RESPONSE_FILES[step]), "utf-8");
+  return { content, tokensUsed: 0 };
 }
 
 async function callOpenAI(
@@ -111,31 +140,18 @@ async function callAnthropic(
 // Step helpers
 // ---------------------------------------------------------------------------
 
-function parseFlowsJson(raw: string): UserFlow[] {
-  // Strip possible markdown fences that some models add despite instructions
-  const cleaned = raw
-    .replace(/^```(?:json)?\s*/m, "")
-    .replace(/\s*```$/m, "")
-    .trim();
-  const parsed = JSON.parse(cleaned);
-  if (!Array.isArray(parsed.flows)) {
-    throw new Error("LLM returned unexpected flows structure");
-  }
-  return parsed.flows as UserFlow[];
-}
-
-function stripCodeFences(code: string): string {
-  return code
-    .replace(/^```(?:typescript|ts)?\s*/m, "")
-    .replace(/\s*```$/m, "")
-    .trim();
-}
-
 function ensureDir(filePath: string): void {
   const dir = path.dirname(filePath);
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
+}
+
+/** "https://app.example.com:8443/login" -> "app_example_com_login.spec.ts" */
+export function specFileName(url: string): string {
+  const u = new URL(url);
+  const slug = `${u.hostname}${u.pathname}`.replace(/\W+/g, "_").replace(/^_+|_+$/g, "");
+  return `${slug || "page"}.spec.ts`;
 }
 
 // ---------------------------------------------------------------------------
@@ -162,10 +178,10 @@ export class TestGenerator {
 
     let flows: UserFlow[];
     try {
-      flows = parseFlowsJson(flowResponse.content);
+      flows = parseFlows(flowResponse.content);
     } catch (err) {
       throw new Error(
-        `Failed to parse flow identification response.\nRaw LLM output:\n${flowResponse.content}\n\nError: ${err}`
+        `Failed to parse flow identification response: ${(err as Error).message}\nRaw LLM output:\n${flowResponse.content}`
       );
     }
 
@@ -176,27 +192,25 @@ export class TestGenerator {
       buildTestGenerationPrompt(analysis, JSON.stringify({ flows }, null, 2))
     );
     totalTokens += testResponse.tokensUsed;
-
     const testCode = stripCodeFences(testResponse.content);
 
-    // Step 3 — Generate auth setup (always generated; only useful when --with-auth)
-    const authResponse = await callLLM(
-      this.config,
-      SYSTEM_AUTH_SETUP,
-      buildAuthSetupPrompt(analysis)
-    );
-    totalTokens += authResponse.tokensUsed;
+    // Step 3 — Auth setup, only when asked for
+    let authSetupCode: string | undefined;
+    if (withAuth) {
+      const authResponse = await callLLM(this.config, SYSTEM_AUTH_SETUP, buildAuthSetupPrompt(analysis));
+      totalTokens += authResponse.tokensUsed;
+      authSetupCode = stripCodeFences(authResponse.content);
+    }
 
-    const authSetupCode = stripCodeFences(authResponse.content);
-
-    // Persist to disk
-    const safeName = new URL(analysis.url).hostname.replace(/\W+/g, "_");
-    const testFilePath = path.join(outputDir, `${safeName}.spec.ts`);
-    const authSetupFilePath = path.join(outputDir, "auth.setup.ts");
-
+    // Persist to disk. Files are written even when review finds issues, so they can be inspected.
+    const testFilePath = path.join(outputDir, specFileName(analysis.url));
     ensureDir(testFilePath);
     fs.writeFileSync(testFilePath, testCode, "utf-8");
-    fs.writeFileSync(authSetupFilePath, authSetupCode, "utf-8");
+    let authSetupFilePath: string | undefined;
+    if (authSetupCode !== undefined) {
+      authSetupFilePath = path.join(outputDir, "auth.setup.ts");
+      fs.writeFileSync(authSetupFilePath, authSetupCode, "utf-8");
+    }
 
     return {
       flows,
@@ -207,6 +221,7 @@ export class TestGenerator {
       model: this.config.model,
       provider: this.config.provider,
       tokensUsed: totalTokens,
+      issues: validateSpec(testCode, analysis),
     };
   }
 }
