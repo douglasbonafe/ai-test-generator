@@ -1,9 +1,10 @@
-name: AI-Generated Playwright Tests
+name: CI
 
 on:
   push:
-    branches: [master, main]
+    branches: [master]
   pull_request:
+    branches: [master]
   schedule:
     - cron: "37 9 * * 1" # every Monday, 09:37 UTC
   workflow_dispatch:
@@ -21,31 +22,33 @@ jobs:
     name: Secret scan (full history)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
       - run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.21.2 detect --source=/repo --redact --verbose
 
   pipeline:
-    name: Generate, run and self-test (offline)
+    name: Unit tests, offline pipeline and defect self-test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm run typecheck
       - run: npx playwright install chromium --with-deps
-      - name: Generate from the fixture site and run the suite
-        run: npm test
-      - name: Every injected defect must be caught
-        run: npm run test:selftest
-      - uses: actions/upload-artifact@v4
+      # Unit tests (parser, spec review, replay, prompts, analyzer in Chromium),
+      # then the real pipeline against the fixture site with the replay provider,
+      # then the generated spec in Chromium. No API key is used.
+      - run: npm test
+      # The generated spec must fail on each of 7 defects injected into the fixture site.
+      - run: npm run test:selftest
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: generated-tests
@@ -57,16 +60,16 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.target_url != ''
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npx playwright install chromium --with-deps
-      - name: Generate tests
+      - name: Generate and review tests
         env:
           AI_PROVIDER: ${{ secrets.AI_PROVIDER }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
@@ -75,7 +78,8 @@ jobs:
           # Passed as an env var, never interpolated into the shell script.
           TARGET_URL: ${{ inputs.target_url }}
         run: npx ts-node src/index.ts --url "$TARGET_URL" --output tests/generated
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
+        if: always()
         with:
           name: live-generated-tests
           path: tests/generated/

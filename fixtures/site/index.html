@@ -2,15 +2,16 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Sign in | Demo Workspace</title>
-  <meta name="description" content="Fixture login page used by the offline pipeline.">
+  <title>Sign in | Harbor Payroll</title>
+  <meta name="description" content="Employee self-service sign-in for a fictional payroll portal (test fixture).">
 </head>
 <body>
   <main id="app">
-    <h1>Sign in</h1>
+    <h1>Sign in to Harbor Payroll</h1>
+    <p>Use your work email to see payslips, tax forms and time off.</p>
     <form id="login" novalidate>
-      <label for="email">Email</label>
-      <input id="email" name="email" type="email">
+      <label for="email">Work email</label>
+      <input id="email" name="email" type="email" placeholder="name@company.com">
       <label for="password">Password</label>
       <input id="password" name="password" type="password">
       <button type="submit" id="submit">Sign in</button>
@@ -19,7 +20,10 @@
     <a href="/reset.html">Forgot password?</a>
   </main>
   <script>
-    // Demo-only check: accepts one made-up account. There is no backend and no real credential.
+    // Fixture logic only: one made-up account, no backend, no real credential.
+    // Three wrong passwords lock the form, as many payroll and HR portals do.
+    const MAX_ATTEMPTS = 3;
+    let attempts = 0;
     const form = document.getElementById('login');
     const error = document.getElementById('error');
     const fail = (m) => { error.textContent = m; error.hidden = false; };
@@ -28,9 +32,17 @@
       error.hidden = true;
       const email = form.email.value.trim();
       const password = form.password.value;
-      if (!email || !password) return fail('Email and password are required.');
-      if (email !== 'demo@example.com' || password !== 'demo') return fail('Invalid email or password.');
-      document.getElementById('app').innerHTML = '<h1>Welcome, demo</h1>';
+      if (!email || !password) return fail('Enter your work email and password.');
+      if (email !== 'ana.silva@harborpayroll.test' || password !== 'Correct-Horse-7') {
+        attempts += 1;
+        if (attempts >= MAX_ATTEMPTS) {
+          document.getElementById('submit').disabled = true;
+          return fail('Too many failed attempts. Your account is locked for 15 minutes.');
+        }
+        const left = MAX_ATTEMPTS - attempts;
+        return fail(`Email or password is incorrect. ${left} attempt${left === 1 ? '' : 's'} left.`);
+      }
+      document.getElementById('app').innerHTML = '<h1>Welcome back, Ana</h1><p>Your next payslip is ready.</p>';
     });
   </script>
 </body>

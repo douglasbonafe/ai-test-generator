@@ -1,0 +1,74 @@
+Generate a complete Playwright TypeScript test file for the following page.
+
+TARGET PAGE: http://127.0.0.1:43174/
+PAGE TITLE: Sign in | Harbor Payroll
+
+IDENTIFIED USER FLOWS (your test cases):
+{
+  "flows": [
+    {
+      "name": "valid_login",
+      "description": "An employee with a valid account signs in",
+      "steps": [
+        "Fill the work email",
+        "Fill the password",
+        "Submit"
+      ],
+      "expectedOutcome": "The welcome heading for the employee is shown",
+      "priority": "high"
+    },
+    {
+      "name": "invalid_password",
+      "description": "A wrong password is refused and the remaining attempts are shown",
+      "steps": [
+        "Fill a valid email and a wrong password",
+        "Submit"
+      ],
+      "expectedOutcome": "An error says the credentials are incorrect and 2 attempts are left; the sign-in heading stays",
+      "priority": "high"
+    },
+    {
+      "name": "empty_fields",
+      "description": "Submitting an empty form is refused",
+      "steps": [
+        "Submit without filling anything"
+      ],
+      "expectedOutcome": "An error asks for the email and password",
+      "priority": "high"
+    },
+    {
+      "name": "lockout",
+      "description": "Three wrong passwords lock the account",
+      "steps": [
+        "Submit a wrong password three times"
+      ],
+      "expectedOutcome": "A lockout message is shown and the Sign in button is disabled",
+      "priority": "high"
+    },
+    {
+      "name": "reset_link",
+      "description": "The password reset page is reachable",
+      "steps": [
+        "Click Forgot password?"
+      ],
+      "expectedOutcome": "The reset page heading is shown",
+      "priority": "medium"
+    }
+  ]
+}
+
+SELECTORS REFERENCE (use these — do not invent selectors):
+  Form 1:
+    input selector="[name="email"]" label="Work email"
+    input selector="[name="password"]" label="Password"
+    Submit selector: #submit
+
+IMPORTANT NOTES:
+- The test file should start with: import { test, expect } from "@playwright/test";
+- Base URL is read from playwright.config.ts — use relative paths like page.goto("/login")
+- If the page is at the root path, use page.goto("/")
+- Auth state is already injected via storageState in playwright.config.ts
+  Do NOT write login steps inside regular tests — only in auth.setup.ts
+- File must be 100% valid TypeScript, no "any" types unless unavoidable
+
+Generate the complete test file now:

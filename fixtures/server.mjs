@@ -7,11 +7,13 @@ import { fileURLToPath } from "node:url";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "site");
 const BUGS = {
-  "accepts-any-password": [" || password !== 'demo'", ""],
-  "accepts-empty-fields": ["if (!email || !password) return fail('Email and password are required.');", ""],
+  "accepts-any-password": [" || password !== 'Correct-Horse-7'", ""],
+  "accepts-empty-fields": ["if (!email || !password) return fail('Enter your work email and password.');", ""],
   "silent-error": ["error.hidden = false;", ""],
   "broken-reset-link": ['href="/reset.html"', 'href="/missing.html"'],
-  "no-welcome": ["Welcome, demo", "Error"],
+  "no-welcome": ["Welcome back, Ana", "Error"],
+  "no-lockout": ["document.getElementById('submit').disabled = true;", ""],
+  "lockout-off-by-one": ["attempts >= MAX_ATTEMPTS", "attempts > MAX_ATTEMPTS"],
 };
 const bug = process.env.FIXTURE_BUG;
 if (bug && !BUGS[bug]) throw new Error(`Unknown FIXTURE_BUG: ${bug}`);

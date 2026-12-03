@@ -1,11 +1,17 @@
-import { test as setup } from "@playwright/test";
+import fs from "fs";
+import path from "path";
+import { test as setup, expect } from "@playwright/test";
+
+const AUTH_FILE = process.env.STORAGE_STATE_PATH || ".auth/state.json";
 
 setup("authenticate", async ({ page }) => {
-  const { AUTH_EMAIL, AUTH_PASSWORD, AUTH_URL, STORAGE_STATE_PATH } = process.env;
+  const { AUTH_EMAIL, AUTH_PASSWORD, AUTH_URL } = process.env;
   if (!AUTH_EMAIL || !AUTH_PASSWORD) throw new Error("Set AUTH_EMAIL and AUTH_PASSWORD");
   await page.goto(AUTH_URL ?? "/");
   await page.locator('[name="email"]').fill(AUTH_EMAIL);
   await page.locator('[name="password"]').fill(AUTH_PASSWORD);
   await page.locator("#submit").click();
-  await page.context().storageState({ path: STORAGE_STATE_PATH ?? ".auth/state.json" });
+  await expect(page.getByRole("heading", { name: /welcome/i })).toBeVisible();
+  fs.mkdirSync(path.dirname(AUTH_FILE), { recursive: true });
+  await page.context().storageState({ path: AUTH_FILE });
 });

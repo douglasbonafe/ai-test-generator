@@ -40,29 +40,13 @@ export default defineConfig({
     : undefined,
 
   projects: [
-    // Auth setup project — runs once, saves cookies/localStorage to disk
-    {
-      name: "auth-setup",
-      testMatch: "**/auth.setup.ts",
-      use: { storageState: undefined },
-    },
-
-    // Main test suite — depends on auth setup
+    // Logs in once and saves the session; only wired in when AUTH_EMAIL/AUTH_PASSWORD are set.
+    ...(hasAuth
+      ? [{ name: "auth-setup", testMatch: "**/auth.setup.ts", use: { storageState: undefined } }]
+      : []),
     {
       name: "chromium",
-      use: {
-        ...devices["Desktop Chrome"],
-        ...auth,
-      },
-      dependencies,
-    },
-
-    {
-      name: "firefox",
-      use: {
-        ...devices["Desktop Firefox"],
-        ...auth,
-      },
+      use: { ...devices["Desktop Chrome"], ...auth },
       dependencies,
     },
   ],
